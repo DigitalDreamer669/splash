@@ -21,10 +21,12 @@
 struct VisionGridParams {
   uint32_t grid_height;
   uint32_t grid_width;
+  // 1 for an image, 2 for a video's group of frames.
+  uint32_t frames;
 };
 
-static_assert(sizeof(VisionGridParams) == 8,
-              "Vision grid parameters are 8 bytes on both sides");
+static_assert(sizeof(VisionGridParams) == 12,
+              "Vision grid parameters are 12 bytes on both sides");
 
 // Grid in patches; frames: 1 for an image, which fills both temporal slots, or
 // 2; pool x pool patches are averaged before the merge.

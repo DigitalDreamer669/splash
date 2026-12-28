@@ -38,7 +38,8 @@ struct VisionLayout final {
   uint32_t spatialMerge = 2;
   // The width between the matrices of a projector of three; 0 for two.
   uint32_t projectorHiddenSize = 0;
-  // The side of the average pool over a video's patch grids; 0 for a tower of images alone.
+  // The side of the average pool over a video's patch grids: 1 takes a video's pairs
+  // without pooling, 0 for a tower of images alone.
   uint32_t videoPool = 0;
   // Whether a token of the text model's stands between two rows of an image's.
   bool rowBreaks = false;
@@ -106,6 +107,10 @@ inline constexpr VisionLayout kPixtralVisionLayout{.tower = VisionTower::Pixtral
                         : tower == VisionTower::Pixtral     ? kPixtralVisionLayout
                                                             : VisionLayout{};
   layout.outputHiddenSize = outputHiddenSize;
+  // Qwen's patch embedding takes two frames a patch, so its tower takes a video's
+  // groups of two; nothing averages the pair's grids, so the pool is 1.
+  if (tower == VisionTower::Qwen)
+    layout.videoPool = 1;
   return layout;
 }
 

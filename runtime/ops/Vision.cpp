@@ -177,8 +177,10 @@ void Vision::encode(CommandGraph &graph, ImageGrid grid,
   if (!grid.valid() || grid.patches() > maximumPatches_) {
     throw std::invalid_argument("image grid exceeds the vision encoder");
   }
-  if (grid.frames != 1)
-    throw std::invalid_argument("the vision encoder takes images of one frame");
+  // An image, or a video's group of two frames the patch embedding takes a patch of.
+  if (grid.frames != 1 &&
+      (grid.frames != kVideoGroupFrames || !layout.videoPool || grid.pool != layout.videoPool))
+    throw std::invalid_argument("the vision encoder takes an image, or a video's group of two frames");
   const auto tokens = static_cast<uint32_t>(grid.patches());
   requireBytes(pixels, grid.pixelBytes(layout.patchSize), "image pixel");
   requireBytes(embeddings, uint64_t{grid.mergedTokens()} * layout.outputHiddenSize * kBf16Bytes,
@@ -188,7 +190,7 @@ void Vision::encode(CommandGraph &graph, ImageGrid grid,
   const uint32_t merged = grid.mergedTokens();
   const uint32_t hiddenSize = layout.hiddenSize;
   const float epsilon = static_cast<float>(SPLASH_VISION_NORM_EPSILON);
-  const VisionGridParams gridParams{grid.height, grid.width};
+  const VisionGridParams gridParams{grid.height, grid.width, grid.frames};
   const VisionQkvParams qkvParams{tokens, padded};
   // The output goes straight to the context rows the projection reads.
   const auto plane = [&](Scratch tensor, uint32_t width) {

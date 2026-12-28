@@ -9,8 +9,9 @@ engine loads (``config.json`` gives the language width): the
 (``model.vision_tower.*`` in Qwen4-35B-A3B's MLX conversions), a
 checkpoint's ``model.visual.*`` in the same place, or the ``v.*`` and
 ``mm.*`` tensors of a GGUF projector, ``vision/mmproj.gguf``, bound as
-``VisionLoader`` binds them. It encodes resized uint8 RGB pixels into
-language-space embeddings entirely in numpy fp32: patchify and normalize,
+``VisionLoader`` binds them. It encodes resized uint8 RGB pixels, or a video
+group's two frames, into language-space embeddings entirely in numpy fp32:
+patchify and normalize,
 patch embedding plus the bilinear (align-corners) resample of the learned
 48x48 position table, 27 pre-norm blocks with 2D rotary attention, and the
 2x2 spatial merger. Token order is spatial-merge-block-major throughout.
@@ -47,10 +48,10 @@ consumed by ``dev/tests/engine/vision_encoder_test.mm``. The fixtures in
 ``dev/tests/fixtures/vision-parity/`` are the default image, 96x128 for a
 Qwen tower, 120x160 for Inkling's, 168x112 for Mistral 5's and 476x28 for
 Muse Glimmer's (34x2 patches: a whole window and a cut one, past the table's
-side in its height), but the 35B's, which is ``--height 192 --width 192``. A Muse
-Glimmer video group's (``--video --height 504 --width 112``) is the family's directory named with
-``-video`` (muse-glimmer-1.5-30b-video), the one other fixture of a family
-test-real runs. The BF16 tower has its own pair with a ``-bf16`` suffix
+side in its height), but the 35B's, which is ``--height 192 --width 192``. A video
+group's fixture (``--video``) is the family's directory named with ``-video``
+(muse-glimmer-1.5-30b-video, qwen4-35b-a3b-video), the one other fixture of a
+family test-real runs. The BF16 tower has its own pair with a ``-bf16`` suffix
 before ``-video``. For a Muse Glimmer or Mistral 5 fixture it also prints the errors
 of the tower's own bf16 run against the fp32 one (bf16_run), which these
 towers' rows amplify; the fixture's bars are the
@@ -86,6 +87,8 @@ INKLING_PAD = -1.0
 # The epsilon is its LayerNorms' and the text model's weightless RMS norm's of every
 # input row.
 MUSE_PROJECTOR = "muse-glimmer-1.5"
+# The frames a tower which takes video embeds into each patch.
+VIDEO_TEMPORAL = 2
 MUSE_TEMPORAL = 2
 # The side of the average pool of a video group's patch grid after ln_post:
 # sqrt of the release's video_compression_ratio, 4.
@@ -391,20 +394,28 @@ def block_major_positions(grid_h: int, grid_w: int):
 
 
 def patchify(pixels: np.ndarray) -> tuple[np.ndarray, int, int]:
-    """pixels: (H, W, 3) uint8 with sides divisible by 32 -> (tokens, 1536)."""
-    height, width, channels = pixels.shape
+    """pixels: (H, W, 3) uint8 with sides divisible by 32, or (2, H, W, 3) a
+    video's temporal group -> (tokens, 1536), (grid_h, grid_w). A patch's values
+    are ordered [channel, frame, patch-row, patch-col]; an image's one frame
+    fills both frames' slots, a video's group its two frames in order."""
+    frames = pixels if pixels.ndim == 4 else pixels[None]
+    count, height, width, channels = frames.shape
+    if count not in (1, 2):
+        raise ValueError("an image or a video's group of two frames")
     if channels != 3 or height % (PATCH * MERGE) or width % (PATCH * MERGE):
-        raise ValueError("image must be RGB with sides divisible by 32")
+        raise ValueError("frames must be RGB with sides divisible by 32")
     grid_h, grid_w = height // PATCH, width // PATCH
-    normalized = pixels.astype(np.float32) / 127.5 - 1.0
-    normalized = normalized.transpose(2, 0, 1)  # (C, H, W)
+    normalized = frames.astype(np.float32) / 127.5 - 1.0
+    normalized = normalized.transpose(0, 3, 1, 2)  # (F, C, H, W)
     patches = normalized.reshape(
-        3, grid_h // MERGE, MERGE, PATCH, grid_w // MERGE, MERGE, PATCH
+        count, 3, grid_h // MERGE, MERGE, PATCH, grid_w // MERGE, MERGE, PATCH
     )
-    # (block_row, block_col, in_row, in_col, channel, patch_row, patch_col)
-    patches = patches.transpose(1, 4, 2, 5, 0, 3, 6)
-    patches = patches.reshape(grid_h * grid_w, 3, 1, PATCH, PATCH)
-    patches = np.broadcast_to(patches, (grid_h * grid_w, 3, 2, PATCH, PATCH))
+    # (frame, block_row, block_col, in_row, in_col, channel, patch_row, patch_col)
+    patches = patches.transpose(2, 5, 3, 6, 1, 0, 4, 7)
+    # (block_row, block_col, in_row, in_col, channel, frame, patch_row, patch_col)
+    patches = patches.reshape(grid_h * grid_w, 3, count, PATCH, PATCH)
+    if count == 1:
+        patches = np.broadcast_to(patches, (grid_h * grid_w, 3, 2, PATCH, PATCH))
     return np.ascontiguousarray(patches).reshape(grid_h * grid_w, -1), grid_h, grid_w
 
 
@@ -1221,18 +1232,20 @@ def write_fixture(
     """content, an Inkling image's own (height, width) at the top left of
     the fixture's pixels: past it, they hold zero, as a request's padding
     does, and the expected embeddings pad it as the reference does. video,
-    of a Muse Glimmer tower: a video's group of two frames (video_group),
-    its sides multiples of a pooled merged patch, 56 pixels."""
+    of a Muse Glimmer or Qwen tower: a video's group of two frames
+    (video_group), its sides multiples of a merged patch (of a pooled one
+    for Muse, 56 pixels)."""
     layout, weights = load_model(root)
     inkling = layout == INKLING_LAYOUT
     muse = isinstance(layout, MuseGlimmerTower)
     pixtral = isinstance(layout, PixtralTower)
-    if video and not muse:
-        raise ValueError("only a Muse Glimmer tower takes a video's group")
+    qwen = not (inkling or pixtral or muse)
+    if video and not (muse or qwen):
+        raise ValueError("only a Muse Glimmer or Qwen tower takes a video's group")
     patch = layout.patch if muse or pixtral else INKLING_PATCH if inkling else PATCH
     default = (
         (504, 56)
-        if video
+        if muse and video
         else (476, 28)
         if muse
         else (168, 112)
@@ -1271,7 +1284,7 @@ def write_fixture(
     if content is not None:
         sides += f" {content[0]} {content[1]}"
     if video:
-        sides += f" {MUSE_TEMPORAL}"
+        sides += f" {VIDEO_TEMPORAL}"
     (out / "grid.txt").write_text(sides + "\n")
     (out / "pixels.bin").write_bytes(pixels.tobytes())
     (out / "expected_fp32.bin").write_bytes(expected.tobytes())
@@ -1307,7 +1320,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--video",
         action="store_true",
-        help="a Muse Glimmer video's temporal group of two frames",
+        help="a video's temporal group of two frames, of a Muse Glimmer or Qwen tower",
     )
     args = parser.parse_args()
     content = None

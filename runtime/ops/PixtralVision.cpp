@@ -116,7 +116,7 @@ void PixtralVision::encode(CommandGraph &graph, ImageGrid grid, const MetalBuffe
   const uint32_t hiddenSize = layout.hiddenSize, head = layout.headDimension, wide = layout.intermediateSize;
   const uint32_t projector = layout.projectorHiddenSize, output = layout.outputHiddenSize;
   const float scale = 1.0F / std::sqrt(static_cast<float>(head));
-  const VisionGridParams gridParams{grid.height, grid.width};
+  const VisionGridParams gridParams{grid.height, grid.width, grid.frames};
   const MetalBuffer &hidden = scratch(Scratch::Hidden);
   const MetalBuffer &normalized = scratch(Scratch::Normalized);
   const MetalBuffer &qkv = scratch(Scratch::Qkv);

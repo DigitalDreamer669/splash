@@ -18,8 +18,8 @@ constant ushort kVisionPatchDim = 1536;  // 3 channels x 2 temporal x 16 x 16
 constant ushort kVisionGridSide = 48;    // learned position table is 48 x 48
 constant float kVisionRopeTheta = 10000.0f;
 
-// uint8 RGB (H, W, 3) to rows of (channel, temporal, row, col) features in [-1, 1], the one frame
-// repeated along the temporal dimension.
+// uint8 RGB (H, W, 3) to rows of (channel, temporal, row, col) features in [-1, 1]; an image's
+// one frame fills both temporal slots, a video's two frames lie back to back and fill them in order.
 
 kernel void vision_patchify(
     device const uchar *pixels [[buffer(0)]],
@@ -30,14 +30,18 @@ kernel void vision_patchify(
 {
     uint2 position = merge_block_position(token, params.grid_width);
     uint image_width = params.grid_width * kVisionPatch;
+    // A video's second frame's bytes lie after the first; an image reads one frame twice.
+    ulong frame_step = params.frames > 1 ? ulong(params.grid_height) * image_width * 3 : 0;
     device bfloat *row = patches + ulong(token) * kVisionPatchDim;
     for (uint feature = thread_index; feature < kVisionPatchDim;
          feature += 256) {
         uint channel = feature / (2 * kVisionPatch * kVisionPatch);
+        uint slot = (feature / (kVisionPatch * kVisionPatch)) % 2;
         uint within = feature % (kVisionPatch * kVisionPatch);
         uint patch_row = within / kVisionPatch;
         uint patch_col = within % kVisionPatch;
-        ulong pixel = (ulong(position.x * kVisionPatch + patch_row) *
+        ulong pixel = slot * frame_step +
+                      (ulong(position.x * kVisionPatch + patch_row) *
                            image_width +
                        position.y * kVisionPatch + patch_col) * 3 + channel;
         row[feature] = bfloat(float(pixels[pixel]) * (1.0f / 127.5f) - 1.0f);

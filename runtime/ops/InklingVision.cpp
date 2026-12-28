@@ -114,7 +114,7 @@ void InklingVision::encode(CommandGraph &graph, ImageGrid grid, const MetalBuffe
   const uint32_t merged = grid.mergedTokens();
   const uint32_t hiddenSize = layout.hiddenSize;
   const float epsilon = static_cast<float>(SPLASH_INKLING_VISION_NORM_EPSILON);
-  const VisionGridParams gridParams{grid.height, grid.width};
+  const VisionGridParams gridParams{grid.height, grid.width, grid.frames};
   const VisionQkvParams qkvParams{tokens, padded};
   // The output goes straight to the rows the projection reads.
   const auto plane = [&](Scratch tensor) {

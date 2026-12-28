@@ -125,7 +125,7 @@ void MuseGlimmerVision::encode(CommandGraph &graph, ImageGrid grid, const MetalB
   const uint32_t projector = layout.projectorHiddenSize;
   const float epsilon = static_cast<float>(SPLASH_MUSE_GLIMMER_VISION_NORM_EPSILON);
   const float scale = 1.0F / std::sqrt(static_cast<float>(head));
-  const VisionGridParams gridParams{grid.height, grid.width};
+  const VisionGridParams gridParams{grid.height, grid.width, grid.frames};
   const MuseGlimmerGridParams frameParams{grid.height, grid.width, grid.frames, grid.pool};
   const MetalBuffer &hidden = scratch(Scratch::Hidden);
   const MetalBuffer &normalized = scratch(Scratch::Normalized);

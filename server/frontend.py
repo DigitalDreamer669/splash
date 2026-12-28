@@ -439,16 +439,25 @@ class Frontend:
         must match the model's own processor."""
         chat_format = self.chat_format
         ids = self.tokenizer.convert_tokens_to_ids
-        pad, separator = ids(chat_format.video_pad), ids(chat_format.video_separator)
-        tokens, starts = [ids(chat_format.video_open)], []
+        pad = ids(chat_format.video_pad)
+        separator = (
+            ids(chat_format.video_separator) if chat_format.video_separator else None
+        )
+        tokens = [ids(chat_format.video_open)] if chat_format.video_open else []
+        starts = []
         for group, timestamp in zip(video.groups, video.timestamps, strict=True):
-            if starts:
+            if starts and separator is not None:
                 tokens.append(separator)
             text = chat_format.video_timestamp.format(timestamp=timestamp)
             tokens += self._tokenize(text)
+            if chat_format.video_group_open:
+                tokens.append(ids(chat_format.video_group_open))
             starts.append(len(tokens))
             tokens += [pad] * group.tokens
-        tokens.append(ids(chat_format.video_close))
+            if chat_format.video_group_close:
+                tokens.append(ids(chat_format.video_group_close))
+        if chat_format.video_close:
+            tokens.append(ids(chat_format.video_close))
         return tokens, starts
 
     def _image_token_count(self, prompt_tokens, prepared, widened=()):

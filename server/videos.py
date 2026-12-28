@@ -44,6 +44,9 @@ class VideoFormat:
     patch: int
     pool: int
     temporal: int
+    # Where the family's processor timestamps a group by the mean of its frames'
+    # first and last; false takes the group's first frame alone.
+    average_timestamps: bool = False
 
     @property
     def cell(self) -> int:
@@ -69,6 +72,19 @@ MUSE_VIDEO = VideoFormat(
     patch=MUSE_PATCH,
     pool=2,
     temporal=2,
+)
+
+# From the release's processing_qwen4.py: two frames a second, groups of two,
+# 16-pixel patches merged 2 x 2 with no further pooling, and a group timestamped
+# by the mean of its frames. 1024 cells a frame keep a 720p group near 950 tokens.
+QWEN4_VIDEO = VideoFormat(
+    fps=2.0,
+    max_frames=600,
+    frame_tokens=1024,
+    patch=16,
+    pool=1,
+    temporal=2,
+    average_timestamps=True,
 )
 
 
@@ -220,9 +236,14 @@ class _Preparation:
 
     def choose(self, total, fps):
         indices = sample_indices(total, fps, self.video_format)
-        self.timestamps = tuple(
-            index / fps for index in indices[:: self.video_format.temporal]
-        )
+        temporal = self.video_format.temporal
+        if self.video_format.average_timestamps:
+            self.timestamps = tuple(
+                (indices[i] + indices[i + temporal - 1]) / 2 / fps
+                for i in range(0, len(indices), temporal)
+            )
+        else:
+            self.timestamps = tuple(index / fps for index in indices[::temporal])
         return indices
 
     def take(self, height, width, rgb):

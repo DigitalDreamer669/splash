@@ -21,6 +21,7 @@ from server.chat_format import (
     MUSE_GLIMMER,
     NEMOCHONK,
     QWEN,
+    QWEN4,
     ChatFormat,
 )
 from server.images import (
@@ -30,7 +31,7 @@ from server.images import (
     QWEN_IMAGES,
     ImageFormat,
 )
-from server.videos import MUSE_VIDEO, VideoFormat
+from server.videos import MUSE_VIDEO, QWEN4_VIDEO, VideoFormat
 
 from . import gguf, models
 
@@ -171,11 +172,12 @@ FAMILIES = (
     ModelFamily(
         "Qwen4-35B-A3B",
         "incoai/Qwen4-35B-A3B-DFlash2",
-        QWEN,
+        QWEN4,
         QWEN_SAMPLING,
         loops=True,
         former_drafts=("RadixArk/Qwen4-35B-A3B-Dflash2",),
         tokenizer_release=QWEN4_TOKENIZER,
+        video_format=QWEN4_VIDEO,
     ),
     # It has no vision tower.
     ModelFamily("Flint", "incoai/Flint-DFlash2", FLINT, FLINT_SAMPLING, vision=False),

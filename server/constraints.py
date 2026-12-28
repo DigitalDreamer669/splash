@@ -223,6 +223,8 @@ def check_capabilities(tokenizer, chat_format, ready):
             chat_format.video_open,
             chat_format.video_separator,
             chat_format.video_close,
+            chat_format.video_group_open,
+            chat_format.video_group_close,
         )
         _require_single_tokens(tokenizer, "image placeholder", (pad,))
         _require_single_tokens(tokenizer, "image's tag", images)

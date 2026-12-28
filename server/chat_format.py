@@ -2,7 +2,7 @@
 calls. Imports only the standard library, as the installer and the launcher read it."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
 
@@ -313,6 +313,10 @@ class ChatFormat:
     video_separator: str = ""
     video_close: str = ""
     video_timestamp: str = ""
+    # The delimiters the family's processor wraps each group's pads in; empty where
+    # the template's outer tags already stand around the whole video.
+    video_group_open: str = ""
+    video_group_close: str = ""
 
     @property
     def template(self):
@@ -421,6 +425,16 @@ QWEN = ChatFormat(
     # Qwen3.x's templates render a tool result in a user turn, Qwen4's in a turn of its own.
     turn_openings=("<|im_start|>user", "<|im_start|>assistant", "<|im_start|>tool"),
     image_pad="<|image_pad|>",
+)
+# Qwen4's video: the template writes <|vision_start|><|video_pad|><|vision_end|>, and
+# the processor expands the pad into one "<t seconds><|vision_start|>pads<|vision_end|>"
+# per group of two frames, t the group's frames' mean.
+QWEN4 = replace(
+    QWEN,
+    video_pad="<|video_pad|>",
+    video_timestamp="<{timestamp:.1f} seconds>",
+    video_group_open="<|vision_start|>",
+    video_group_close="<|vision_end|>",
 )
 # Flint's. The generation prompt is <|assistant|> alone and leaves reasoning to the model.
 FLINT = ChatFormat(

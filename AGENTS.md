@@ -14,6 +14,10 @@ formula. Each step names what to check and what to do when a check fails.
 
 ## 1. Sync with upstream, and check for conflicts
 
+Never push to or merge into upstream (`incoai/splash`); it is read-only, and
+every write goes to the fork. The sync below only reads upstream and merges
+into the fork's own branches.
+
 1. `git fetch origin && git fetch upstream`
 2. See what upstream gained: `git log --oneline qwen4-video..upstream/main`
 3. Try the merge without committing it, in a scratch worktree:

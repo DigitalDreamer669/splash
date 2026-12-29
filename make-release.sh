@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 
 COMMIT="$(git rev-parse HEAD)"
 SHORT="$(git rev-parse --short HEAD)"
-VERSION="${1:-0.0.0-dev+${SHORT}}"
+VERSION="${1:-0.0.0-dev.${SHORT}}"
 TAG="dev-${SHORT}"
 TARBALL="splash-dev-${SHORT}-arm64.tar.gz"
 PYTHON_STANDALONE_TAG="20261215"

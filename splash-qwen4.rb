@@ -19,9 +19,9 @@ end
 class SplashQwen4 < Formula
   desc "Local inference engine for Apple silicon (fork build, Qwen4 video)"
   homepage "https://github.com/DigitalDreamer669/splash"
-  url "https://github.com/DigitalDreamer669/splash/releases/download/dev-REPLACE/splash-dev-REPLACE-arm64.tar.gz"
-  version "0.0.0-dev.REPLACE"
-  sha256 "REPLACE"
+  url "https://github.com/DigitalDreamer669/splash/releases/download/dev-0db795a9/splash-dev-0db795a9-arm64.tar.gz"
+  version "0.0.0-dev.0db795a9"
+  sha256 "e008892407985a3782d68b2213477d2080dfb4ebd41ad50a7b7e1b2b8cc04917"
   license "Apache-2.0"
 
   depends_on arch: :arm64
@@ -51,6 +51,10 @@ class SplashQwen4 < Formula
       Serve a model (pick a port; the original splash may hold the default):
         splash-qwen4 serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M --port 1235
       Its data lives in ~/Library/Application Support/SplashQwen4.
+      To remove it completely, leaving nothing behind:
+        brew uninstall splash-qwen4
+        rm -rf "$HOME/Library/Application Support/SplashQwen4"
+        brew cleanup splash-qwen4
     CAVEAT
   end
 

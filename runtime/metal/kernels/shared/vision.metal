@@ -31,7 +31,9 @@ kernel void vision_patchify(
     uint2 position = merge_block_position(token, params.grid_width);
     uint image_width = params.grid_width * kVisionPatch;
     // A video's second frame's bytes lie after the first; an image reads one frame twice.
-    ulong frame_step = params.frames > 1 ? ulong(params.grid_height) * image_width * 3 : 0;
+    ulong frame_step = params.frames > 1
+        ? ulong(params.grid_height) * kVisionPatch * image_width * 3
+        : 0;
     device bfloat *row = patches + ulong(token) * kVisionPatchDim;
     for (uint feature = thread_index; feature < kVisionPatchDim;
          feature += 256) {

@@ -19,9 +19,9 @@ end
 class SplashQwen4 < Formula
   desc "Local inference engine for Apple silicon (fork build, Qwen4 video)"
   homepage "https://github.com/DigitalDreamer669/splash"
-  url "https://github.com/DigitalDreamer669/splash/releases/download/dev-0db795a9/splash-dev-0db795a9-arm64.tar.gz"
-  version "0.0.0-dev.0db795a9"
-  sha256 "e008892407985a3782d68b2213477d2080dfb4ebd41ad50a7b7e1b2b8cc04917"
+  url "https://github.com/DigitalDreamer669/splash/releases/download/dev-ae9e523a/splash-dev-ae9e523a-arm64.tar.gz"
+  version "0.0.0-dev.ae9e523a"
+  sha256 "b4022771015f5d80e9d64b362d9de8ae39ad89d4420294481102418e6a997c59"
   license "Apache-2.0"
 
   depends_on arch: :arm64

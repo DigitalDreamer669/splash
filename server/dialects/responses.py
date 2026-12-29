@@ -221,7 +221,7 @@ def _text(value, kinds=("input_text", "output_text", "text")):
 
 
 def _content(content):
-    """User and tool-result content share the same text/image conversion."""
+    """User and tool-result content share the same text/image/video conversion."""
     if not isinstance(content, list):
         return _text(content)
     parts = []
@@ -233,6 +233,10 @@ def _content(content):
             image_url = part.get("image_url")
             url = image_url.get("url") if isinstance(image_url, dict) else image_url
             parts.append(media_part(url, "image_url"))
+        elif kind == "input_video":
+            video = part.get("video_url") or part.get("video")
+            url = video.get("url") if isinstance(video, dict) else video
+            parts.append(media_part(url, "video_url"))
         elif kind == "input_file":
             parts.append(
                 {"type": "file", "file": {k: v for k, v in part.items() if k != "type"}}
@@ -243,7 +247,8 @@ def _content(content):
             parts.append({"type": "text", "text": part["text"]})
         else:
             raise APIError(
-                400, "only text, image and inline PDF Responses content is supported"
+                400,
+                "only text, image, video and inline PDF Responses content is supported",
             )
     return media_content(parts, apart=True)
 

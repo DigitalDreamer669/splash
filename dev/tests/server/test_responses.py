@@ -1014,6 +1014,47 @@ class ResponsesTests(HarnessTestCase):
                 self.assertIn(message, payload["error"]["message"])
         self.assertEqual(runtime.requests, [])
 
+    def test_responses_input_video_becomes_a_video_url_part(self):
+        messages, _ = responses_dialect.normalize_input(
+            None,
+            [
+                {
+                    "type": "message",
+                    "role": "user",
+                    "content": [
+                        {"type": "input_text", "text": "the"},
+                        {"type": "input_video", "video_url": "data:video/mp4;base64,AA"},
+                    ],
+                }
+            ],
+        )
+        dumped = json.dumps(messages)
+        self.assertIn("video_url", dumped)
+        self.assertIn("data:video/mp4;base64,AA", dumped)
+
+    def test_responses_routes_input_video_to_video_handling(self):
+        runtime = FakeRuntime()
+        harness = self.harness(runtime)
+        payload = harness.post(
+            "/v1/responses",
+            responses_body(
+                input=[
+                    {
+                        "type": "message",
+                        "role": "user",
+                        "content": [{"type": "input_video", "video_url": "x"}],
+                    }
+                ]
+            ),
+            status=400,
+        )
+        message = payload["error"]["message"]
+        # The dialect takes the part and routes it to video handling: the error
+        # comes from the video side, not the supported-content-types list.
+        self.assertIn("video", message)
+        self.assertNotIn("only text, image", message)
+        self.assertEqual(runtime.requests, [])
+
     def test_responses_system_items_keep_their_input_position(self):
         messages, _ = responses_dialect.normalize_input(
             "Be concise.",

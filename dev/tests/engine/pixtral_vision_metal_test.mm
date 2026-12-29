@@ -78,8 +78,8 @@ void checkPatchify(MetalBackend &backend, ops::ImageGrid grid, const std::string
   const MetalBuffer patches = bf16Buffer(backend, uint64_t{tokens + 1} * kPatchDim);
   const MetalBuffer hidden = floatBuffer(backend, uint64_t{tokens + 1} * kHidden);
   CommandGraph graph;
-  graph.add("pixtral_vision_patchify", {pixels, patches, hidden}, VisionGridParams{grid.height, grid.width},
-            {tokens, 1, 1});
+  graph.add("pixtral_vision_patchify", {pixels, patches, hidden},
+            VisionGridParams{grid.height, grid.width, grid.frames}, {tokens, 1, 1});
   run(backend, graph);
   for (uint32_t token = 0; token < tokens; ++token)
     for (uint32_t feature = 0; feature < kPatchDim; ++feature) {
@@ -114,7 +114,7 @@ void checkRope(MetalBackend &backend, ops::ImageGrid grid, const std::string &na
   const MetalBuffer table = floatBuffer(backend, uint64_t{positions + 1} * kHeadDim);
   CommandGraph graph;
   graph.add("pixtral_vision_rope_table", {table}, {positions, 1, 1});
-  graph.add("pixtral_vision_rope", {qkv, table}, VisionGridParams{grid.height, grid.width}, {tokens, 1, 1});
+  graph.add("pixtral_vision_rope", {qkv, table}, VisionGridParams{grid.height, grid.width, grid.frames}, {tokens, 1, 1});
   run(backend, graph);
   for (uint32_t token = 0; token < tokens; ++token)
     for (uint32_t index = 0; index < width; index += 2) {

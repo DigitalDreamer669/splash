@@ -127,7 +127,7 @@ void checkPositions(MetalBackend &backend, ops::ImageGrid grid) {
   const MetalBuffer sines = floatBuffer(backend, uint64_t{patches + 2} * kHeadDim);
   CommandGraph graph;
   graph.add("inkling_vision_prepare_positions", {table, classToken, hidden, cosines, sines},
-            VisionGridParams{grid.height, grid.width}, {rows, 1, 1});
+            VisionGridParams{grid.height, grid.width, grid.frames}, {rows, 1, 1});
   run(backend, graph);
 
   const auto taps = [](uint32_t index, uint32_t size, uint32_t *tap, double *weight) {

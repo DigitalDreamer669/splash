@@ -129,7 +129,7 @@ void checkPositions(MetalBackend &backend, ops::ImageGrid grid) {
   const MetalBuffer sines = floatBuffer(backend, uint64_t{tokens + 1} * kHeadDim);
   CommandGraph graph;
   graph.add("muse_glimmer_vision_prepare_positions", {table, hidden, cosines, sines},
-            VisionGridParams{grid.height, grid.width}, {tokens, 1, 1});
+            VisionGridParams{grid.height, grid.width, grid.frames}, {tokens, 1, 1});
   run(backend, graph);
 
   // In fp32 as the reference computes them: the kernel's division may round a tap's last bit the other way.
